@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1094844292773",
+    "project_id": "management-1db15",
+    "storage_bucket": "management-1db15.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1094844292773:android:5aa5d8d897c858cf2a374c",
+        "android_client_info": {
+          "package_name": "com.maidmanager.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyATKAqR_urQtR_Hh8-7ao04p3gvNdOECJk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
