@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
@@ -30,80 +31,197 @@ class MaidManagerApp extends StatelessWidget {
           ),
         ),
       ),
-      home: const WelcomeScreen(),
+      home: const AuthGate(),
     );
   }
 }
 
-class WelcomeScreen extends StatelessWidget {
-  const WelcomeScreen({super.key});
+class AuthGate extends StatelessWidget {
+  const AuthGate({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<User?>(
+      stream: FirebaseAuth.instance.authStateChanges(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
+          );
+        }
+        if (snapshot.data != null) {
+          return const OwnerDashboard();
+        }
+        return const OwnerLoginScreen();
+      },
+    );
+  }
+}
+
+class OwnerLoginScreen extends StatefulWidget {
+  const OwnerLoginScreen({super.key});
+
+  @override
+  State<OwnerLoginScreen> createState() => _OwnerLoginScreenState();
+}
+
+class _OwnerLoginScreenState extends State<OwnerLoginScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
+  bool _loading = false;
+  bool _hidePassword = true;
+  String? _error;
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _signIn() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      await FirebaseAuth.instance.signInWithEmailAndPassword(
+        email: _emailController.text.trim(),
+        password: _passwordController.text,
+      );
+    } on FirebaseAuthException catch (e) {
+      setState(() {
+        _error = switch (e.code) {
+          'invalid-email' => 'Please enter a valid email address.',
+          'user-not-found' || 'wrong-password' || 'invalid-credential' =>
+            'Email or password is incorrect.',
+          'too-many-requests' =>
+            'Too many attempts. Please wait and try again later.',
+          'network-request-failed' =>
+            'Network error. Check your internet connection.',
+          _ => 'Sign-in failed. Please try again.',
+        };
+      });
+    } catch (_) {
+      setState(() => _error = 'Something went wrong. Please try again.');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Spacer(),
-              Container(
-                height: 64,
-                width: 64,
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Icon(Icons.home_work_rounded,
-                    size: 34, color: Theme.of(context).colorScheme.primary),
-              ),
-              const SizedBox(height: 28),
-              Text('Maid Manager',
-                  style: Theme.of(context).textTheme.headlineLarge?.copyWith(
-                        fontWeight: FontWeight.w800,
-                      )),
-              const SizedBox(height: 8),
-              Text(
-                'Attendance, leave and salary management in one place.',
-                style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                      color: Colors.black54,
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Container(
+                      height: 68,
+                      width: 68,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).colorScheme.primaryContainer,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Icon(
+                        Icons.home_work_rounded,
+                        size: 36,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
                     ),
-              ),
-              const SizedBox(height: 36),
-              const Text('Choose your workspace',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-              const SizedBox(height: 14),
-              _RoleTile(
-                icon: Icons.admin_panel_settings_rounded,
-                title: 'Owner / Admin',
-                subtitle: 'Manage staff, attendance and salary',
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                      builder: (_) => const DashboardScreen(isOwner: true)),
+                    const SizedBox(height: 28),
+                    Text(
+                      'Maid Manager',
+                      style: Theme.of(context).textTheme.headlineLarge
+                          ?.copyWith(fontWeight: FontWeight.w800),
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Owner sign in',
+                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Sign in with the owner account created in Firebase.',
+                      style: TextStyle(color: Colors.black54),
+                    ),
+                    const SizedBox(height: 28),
+                    TextFormField(
+                      controller: _emailController,
+                      keyboardType: TextInputType.emailAddress,
+                      autocorrect: false,
+                      decoration: const InputDecoration(
+                        labelText: 'Owner email',
+                        prefixIcon: Icon(Icons.email_outlined),
+                        border: OutlineInputBorder(),
+                      ),
+                      validator: (value) {
+                        if (value == null || value.trim().isEmpty) {
+                          return 'Enter the owner email.';
+                        }
+                        if (!value.contains('@')) return 'Enter a valid email.';
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                    TextFormField(
+                      controller: _passwordController,
+                      obscureText: _hidePassword,
+                      decoration: InputDecoration(
+                        labelText: 'Password',
+                        prefixIcon: const Icon(Icons.lock_outline),
+                        border: const OutlineInputBorder(),
+                        suffixIcon: IconButton(
+                          onPressed: () => setState(
+                            () => _hidePassword = !_hidePassword,
+                          ),
+                          icon: Icon(_hidePassword
+                              ? Icons.visibility_outlined
+                              : Icons.visibility_off_outlined),
+                        ),
+                      ),
+                      validator: (value) => value == null || value.isEmpty
+                          ? 'Enter the password.'
+                          : null,
+                    ),
+                    if (_error != null) ...[
+                      const SizedBox(height: 14),
+                      Text(_error!, style: const TextStyle(color: Colors.red)),
+                    ],
+                    const SizedBox(height: 22),
+                    FilledButton(
+                      onPressed: _loading ? null : _signIn,
+                      style: FilledButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                      ),
+                      child: _loading
+                          ? const SizedBox(
+                              height: 20,
+                              width: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Text('Sign in'),
+                    ),
+                    const SizedBox(height: 20),
+                    const Text(
+                      'Employee login will be added separately. Do not share your password or OTP.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 12, color: Colors.black54),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 12),
-              _RoleTile(
-                icon: Icons.person_rounded,
-                title: 'Maid / Employee',
-                subtitle: 'Mark attendance and request leave',
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                      builder: (_) => const DashboardScreen(isOwner: false)),
-                ),
-              ),
-              const Spacer(),
-              const Center(
-                child: Text(
-                  'EARLY DEVELOPMENT BUILD • NOT FOR REAL EMPLOYEE DATA',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 10, letterSpacing: 1.1, color: Colors.black45),
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -111,102 +229,59 @@ class WelcomeScreen extends StatelessWidget {
   }
 }
 
-class _RoleTile extends StatelessWidget {
-  const _RoleTile({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-  });
+class OwnerDashboard extends StatelessWidget {
+  const OwnerDashboard({super.key});
 
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
+  Future<void> _signOut() => FirebaseAuth.instance.signOut();
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-        leading: CircleAvatar(
-          radius: 24,
-          child: Icon(icon),
-        ),
-        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
-        subtitle: Text(subtitle),
-        trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 16),
-        onTap: onTap,
-      ),
-    );
-  }
-}
-
-class DashboardScreen extends StatelessWidget {
-  const DashboardScreen({super.key, required this.isOwner});
-
-  final bool isOwner;
-
-  @override
-  Widget build(BuildContext context) {
-    final title = isOwner ? 'Owner Dashboard' : 'Employee Dashboard';
+    final email = FirebaseAuth.instance.currentUser?.email ?? 'Owner';
     return Scaffold(
-      appBar: AppBar(title: Text(title)),
+      appBar: AppBar(
+        title: const Text('Owner Dashboard'),
+        actions: [
+          IconButton(
+            tooltip: 'Sign out',
+            onPressed: _signOut,
+            icon: const Icon(Icons.logout_rounded),
+          ),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
           Text(
-            isOwner ? 'Business overview' : 'Your attendance',
-            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w800,
-                ),
+            'Welcome',
+            style: Theme.of(context).textTheme.headlineSmall
+                ?.copyWith(fontWeight: FontWeight.w800),
           ),
-          const SizedBox(height: 6),
-          Text(isOwner
-              ? 'Your staff and payroll tools will appear here.'
-              : 'Your attendance and leave tools will appear here.'),
+          const SizedBox(height: 4),
+          Text(email, style: const TextStyle(color: Colors.black54)),
           const SizedBox(height: 20),
-          if (isOwner) ...[
-            const _InfoCard(
-              icon: Icons.groups_rounded,
-              title: 'Employee management',
-              detail: 'Add, deactivate and review employee accounts.',
-            ),
-            const _InfoCard(
-              icon: Icons.fact_check_rounded,
-              title: 'Attendance',
-              detail: 'Review daily attendance and correct records.',
-            ),
-            const _InfoCard(
-              icon: Icons.payments_rounded,
-              title: 'Salary and reports',
-              detail: 'Calculate payable salary from attendance records.',
-            ),
-            const _InfoCard(
-              icon: Icons.event_note_rounded,
-              title: 'Leave requests',
-              detail: 'Review requests and set approved leave as paid or unpaid.',
-            ),
-          ] else ...[
-            const _InfoCard(
-              icon: Icons.touch_app_rounded,
-              title: 'Mark attendance',
-              detail: 'Present and half-day options will be available here.',
-            ),
-            const _InfoCard(
-              icon: Icons.calendar_month_rounded,
-              title: 'My attendance history',
-              detail: 'View only your own attendance records.',
-            ),
-            const _InfoCard(
-              icon: Icons.event_available_rounded,
-              title: 'Request leave',
-              detail: 'Submit a date and optional reason for leave.',
-            ),
-          ],
+          const _InfoCard(
+            icon: Icons.groups_rounded,
+            title: 'Employee management',
+            detail: 'Add, deactivate and review employee accounts.',
+          ),
+          const _InfoCard(
+            icon: Icons.fact_check_rounded,
+            title: 'Attendance',
+            detail: 'Review daily attendance and correct records.',
+          ),
+          const _InfoCard(
+            icon: Icons.payments_rounded,
+            title: 'Salary and reports',
+            detail: 'Calculate payable salary from attendance records.',
+          ),
+          const _InfoCard(
+            icon: Icons.event_note_rounded,
+            title: 'Leave requests',
+            detail: 'Review requests and set approved leave as paid or unpaid.',
+          ),
           const SizedBox(height: 12),
           const Text(
-            'This is the first UI foundation. Login, database and live calculations are not connected yet.',
+            'Owner sign-in is connected. Employee management, Firestore data and role-based database permissions are still being built. Do not use this build for real employee records.',
             style: TextStyle(color: Colors.black54, fontSize: 12),
           ),
         ],
