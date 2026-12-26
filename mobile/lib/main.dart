@@ -2,6 +2,9 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
+// UI routing only. Firestore Security Rules must independently enforce access.
+const String authorizedOwnerUid = 'ejOERzSJiRTqCMwnt2xRkUbqFkw1';
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp();
@@ -49,11 +52,53 @@ class AuthGate extends StatelessWidget {
             body: Center(child: CircularProgressIndicator()),
           );
         }
-        if (snapshot.data != null) {
-          return const OwnerDashboard();
-        }
-        return const OwnerLoginScreen();
+        final user = snapshot.data;
+        if (user == null) return const OwnerLoginScreen();
+        if (user.uid == authorizedOwnerUid) return const OwnerDashboard();
+        return const UnauthorizedAccountScreen();
       },
+    );
+  }
+}
+
+
+class UnauthorizedAccountScreen extends StatelessWidget {
+  const UnauthorizedAccountScreen({super.key});
+
+  Future<void> _signOut() => FirebaseAuth.instance.signOut();
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.no_accounts_outlined, size: 56),
+                const SizedBox(height: 16),
+                Text(
+                  'This account is not authorized for this app area.',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  'Please contact the Owner if you believe this is a mistake.',
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 24),
+                FilledButton(
+                  onPressed: _signOut,
+                  child: const Text('Sign out'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
