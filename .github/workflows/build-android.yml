@@ -35,6 +35,30 @@ jobs:
         working-directory: mobile
         run: flutter create --platforms=android --org com.maidmanager --project-name app --no-overwrite .
 
+      - name: Add Firebase Android configuration
+        working-directory: mobile
+        run: |
+          test -f firebase/google-services.json
+          mkdir -p android/app
+          cp firebase/google-services.json android/app/google-services.json
+          python3 - <<'PY'
+          from pathlib import Path
+
+          settings = Path("android/settings.gradle")
+          text = settings.read_text()
+          marker = 'id "com.google.gms.google-services" version "4.4.2" apply false'
+          if marker not in text:
+              text = text.replace("plugins {", "plugins {\n    " + marker, 1)
+              settings.write_text(text)
+
+          app_gradle = Path("android/app/build.gradle")
+          text = app_gradle.read_text()
+          plugin = 'id "com.google.gms.google-services"'
+          if plugin not in text:
+              text = text.replace("plugins {", "plugins {\n    " + plugin, 1)
+              app_gradle.write_text(text)
+          PY
+
       - name: Install Flutter packages
         working-directory: mobile
         run: flutter pub get
