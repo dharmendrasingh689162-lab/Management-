@@ -33,7 +33,7 @@ jobs:
 
       - name: Generate Android project files
         working-directory: mobile
-        run: flutter create --platforms=android --org com.maidmanager --project-name maid_manager --no-overwrite .
+        run: flutter create --platforms=android --org com.maidmanager --project-name app --no-overwrite .
 
       - name: Install Flutter packages
         working-directory: mobile
